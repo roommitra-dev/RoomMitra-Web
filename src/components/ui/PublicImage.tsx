@@ -1,18 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ImageOff } from 'lucide-react';
-import { getCloudinaryUrl, type CloudinaryVariant } from '../../lib/cloudinary';
+
+export type ImageVariant = 'card' | 'detail' | 'avatar';
 
 export interface PublicImageProps
   extends Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src'> {
   src?: string | null;
-  variant?: CloudinaryVariant;
+  variant?: ImageVariant;
   fallbackLabel?: string;
   wrapperClassName?: string;
 }
 
 export function PublicImage({
   src,
-  variant = 'card',
+  variant: _variant = 'card',
   alt = '',
   fallbackLabel = 'Image unavailable',
   className = '',
@@ -21,14 +22,14 @@ export function PublicImage({
   onError,
   ...rest
 }: PublicImageProps) {
-  const transformed = getCloudinaryUrl(src, variant);
+  const resolvedSrc = src ? src.trim() : '';
   const imgRef = useRef<HTMLImageElement | null>(null);
   const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>(() =>
-    transformed ? 'loading' : 'error',
+    resolvedSrc ? 'loading' : 'error',
   );
 
   useEffect(() => {
-    if (!transformed) {
+    if (!resolvedSrc) {
       setStatus('error');
       return;
     }
@@ -38,9 +39,9 @@ export function PublicImage({
     } else {
       setStatus('loading');
     }
-  }, [transformed]);
+  }, [resolvedSrc]);
 
-  if (!transformed || status === 'error') {
+  if (!resolvedSrc || status === 'error') {
     return (
       <div
         className={`rm-img-fallback ${wrapperClassName}`.trim()}
@@ -60,7 +61,7 @@ export function PublicImage({
       )}
       <img
         ref={imgRef}
-        src={transformed}
+        src={resolvedSrc}
         alt={alt}
         loading="lazy"
         decoding="async"
