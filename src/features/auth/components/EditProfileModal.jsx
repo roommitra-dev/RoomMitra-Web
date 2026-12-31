@@ -4,8 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useAppState } from '../../../store/AppStateContext';
 import * as authApi from '../api/authApi';
 import * as uploads from '../../../lib/uploadClient';
-
-const INDIAN_PHONE_RE = /^(\+91)?[6-9][0-9]{9}$/;
+import { isValidIndianPhone, sanitizeIndianPhone } from '../../../lib/validation';
 
 export function EditProfileModal() {
   const { user, activeModal, setActiveModal, updateLocalUser, showToast } = useAppState();
@@ -37,6 +36,7 @@ export function EditProfileModal() {
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Photo upload failed');
     } finally {
+      e.target.value = '';
       setProfileSaving(false);
     }
   };
@@ -44,8 +44,8 @@ export function EditProfileModal() {
   const handleSaveProfile = async (e) => {
     e.preventDefault();
     setProfileError('');
-    const cleanedPhone = profilePhone.replace(/[\s-]/g, '');
-    if (cleanedPhone && !INDIAN_PHONE_RE.test(cleanedPhone)) {
+    const cleanedPhone = sanitizeIndianPhone(profilePhone);
+    if (cleanedPhone && !isValidIndianPhone(cleanedPhone)) {
       setProfileError('Enter a valid 10-digit Indian mobile number starting with 6–9.');
       return;
     }
@@ -93,12 +93,12 @@ export function EditProfileModal() {
           </button>
         </div>
         <div className="flex items-center gap-3">
-          <label className="cursor-pointer px-4 py-2 rounded-lg bg-[#f1f4f3] border border-[#c6cfcb] text-[13px] font-semibold text-[#1c2423] hover:border-brand">
+          <label className="relative focus-within:ring-2 focus-within:ring-brand cursor-pointer px-4 py-2 rounded-lg bg-[#f1f4f3] border border-[#c6cfcb] text-[13px] font-semibold text-[#1c2423] hover:border-brand">
             <input
               type="file"
               accept="image/jpeg,image/png"
               onChange={handlePhotoUpload}
-              className="hidden"
+              className="sr-only"
             />
             Change Avatar
           </label>

@@ -1,4 +1,4 @@
-import { Camera, Check, FileText, Upload, X } from 'lucide-react';
+import { ArrowLeft, Camera, Check, FileText, Upload, X } from 'lucide-react';
 import React, { useState } from 'react';
 import { createFreshListWizard, useAppState } from '../../store/AppStateContext';
 import {
@@ -18,6 +18,7 @@ export function ListRoomPage() {
     activeLocation,
     city,
     user,
+    isAuthLoading,
     openAuth,
     listWizard,
     setListWizard,
@@ -50,6 +51,31 @@ export function ListRoomPage() {
           >
             Go Back to Home
           </button>
+        </div>
+      </div>
+    );
+  }
+  if (!isAuthLoading && !user) {
+    return (
+      <div className="workspace">
+        <div className="market-width max-w-md mx-auto py-10 space-y-5">
+          <button type="button" onClick={navigateBack} className="market-link">
+            <ArrowLeft size={18} /> Back
+          </button>
+          <div className="rounded-xl border border-[#e3e6e5] bg-white p-6 space-y-4">
+            <h1 className="text-[20px] font-bold text-[#1c2423]">Sign in to List a Room</h1>
+            <p className="text-[14px] text-[#525c59] leading-relaxed">
+              Sign in or create an account to upload property photos, pin your location, and
+              publish directly with zero brokerage.
+            </p>
+            <button
+              type="button"
+              onClick={() => openAuth('signin')}
+              className="w-full h-11 rounded-lg bg-brand text-white text-[14px] font-semibold hover:bg-brand-hover"
+            >
+              Sign In / Create Account
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -96,6 +122,7 @@ export function ListRoomPage() {
         electricityBillToken: null,
       }));
     } finally {
+      e.target.value = '';
       setUploadingBill(false);
     }
   };
@@ -127,6 +154,7 @@ export function ListRoomPage() {
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : 'Room photo upload failed.');
     } finally {
+      e.target.value = '';
       setUploadingPhotos(false);
     }
   };
@@ -180,12 +208,12 @@ export function ListRoomPage() {
         return;
       }
       if (w.pricingMode === 'TOTAL_UNIT') {
-        if (!Number.isFinite(Number(w.totalMonthlyRent)) || Number(w.totalMonthlyRent) <= 0) {
-          showToast('Enter a valid total monthly unit rent');
+        if (!Number.isFinite(Number(w.totalMonthlyRent)) || Number(w.totalMonthlyRent) < 100) {
+          showToast('Total monthly unit rent must be at least ₹100');
           return;
         }
-      } else if (!Number.isFinite(Number(w.price)) || Number(w.price) <= 0) {
-        showToast('Enter a valid monthly rent per person');
+      } else if (!Number.isFinite(Number(w.price)) || Number(w.price) < 100) {
+        showToast('Monthly rent per person must be at least ₹100');
         return;
       }
       for (const [label, val] of [
@@ -207,9 +235,11 @@ export function ListRoomPage() {
         w.minRentalMonths !== '' &&
         w.minRentalMonths !== null &&
         w.minRentalMonths !== undefined &&
-        (!Number.isFinite(Number(w.minRentalMonths)) || Number(w.minRentalMonths) < 1)
+        (!Number.isFinite(Number(w.minRentalMonths)) ||
+          Number(w.minRentalMonths) < 1 ||
+          Number(w.minRentalMonths) > 60)
       ) {
-        showToast('Min. duration must be at least 1 month');
+        showToast('Min. duration must be between 1 and 60 months');
         return;
       }
     }
@@ -347,18 +377,18 @@ export function ListRoomPage() {
                       )}
                     </div>
                   ) : (
-                    <label className="block w-full p-4 rounded-lg border-2 border-dashed border-gray-400 bg-white text-center cursor-pointer hover:border-brand">
+                    <label className="relative block w-full p-4 rounded-lg border-2 border-dashed border-gray-400 bg-white text-center cursor-pointer hover:border-brand focus-within:ring-2 focus-within:ring-brand">
                       <input
                         type="file"
                         accept="application/pdf,image/jpeg,image/png"
                         disabled={uploadingBill}
                         onChange={handleBillFile}
-                        className="hidden"
+                        className="sr-only"
                       />
-                      <span className="text-[14px] font-semibold text-[#1c2423]">
+                      <span className="text-[14px] font-semibold text-[#1c2423] inline-flex items-center gap-2">
                         {uploadingBill
                           ? 'Uploading electricity bill…'
-                          : <><Upload size={16} /> Upload Electricity Bill (PDF / Image, max 5 MB)</>}
+                          : <><Upload size={16} aria-hidden="true" /> Upload Electricity Bill (PDF / Image, max 5 MB)</>}
                       </span>
                     </label>
                   )}
@@ -392,14 +422,14 @@ export function ListRoomPage() {
                     By {w.isOwner ? 'Owner' : 'Tenant'}
                   </span>
                 </div>
-                <label className="block w-full p-4 rounded-lg border-2 border-dashed border-gray-400 bg-white text-center cursor-pointer hover:border-brand">
+                <label className="relative block w-full p-4 rounded-lg border-2 border-dashed border-gray-400 bg-white text-center cursor-pointer hover:border-brand focus-within:ring-2 focus-within:ring-brand">
                   <input
                     type="file"
                     accept="image/jpeg,image/png"
                     multiple
                     disabled={uploadingPhotos || w.photos.length >= 4}
                     onChange={handleRoomPhotos}
-                    className="hidden"
+                    className="sr-only"
                   />
                   <span className="text-[14px] font-semibold text-[#1c2423] inline-flex items-center gap-2">
                     <Camera size={17} />{' '}
@@ -515,7 +545,7 @@ export function ListRoomPage() {
                   maxLength={160}
                   value={w.title}
                   onChange={(e) => setListWizard((prev) => ({ ...prev, title: e.target.value }))}
-                  placeholder={`e.g. Spacious ${w.roomType} near ${w.nearCollege || w.locality || 'YCIS College'}`}
+                  placeholder={`e.g. Spacious ${w.roomType} near ${w.nearCollege || w.locality || 'College Campus'}`}
                   className="w-full h-12 px-4 rounded-lg bg-[#f7f8f8] border border-[#c6cfcb] text-[15px] font-medium text-[#1c2423] placeholder-gray-400 focus:border-brand focus:outline-none"
                 />
               </div>
@@ -569,7 +599,7 @@ export function ListRoomPage() {
                     onChange={(e) =>
                       setListWizard((prev) => ({ ...prev, nearCollege: e.target.value }))
                     }
-                    placeholder="e.g. YCIS College"
+                    placeholder="e.g. Engineering / Arts College"
                     className="w-full h-11 px-4 rounded-lg bg-[#f7f8f8] border border-[#c6cfcb] text-[14px] font-medium text-[#1c2423] placeholder-gray-400 focus:border-brand focus:outline-none"
                   />
                 </div>
@@ -1025,7 +1055,7 @@ export function ListRoomPage() {
                     vacancy: Number(w.vacancy) || 1,
                     gender: w.gender,
                     furnishing: w.furnishing,
-                    distance: 1.0,
+                    distance: null,
                     verified: Boolean(w.isOwner),
                     rating: 'New',
                     reviews: 0,

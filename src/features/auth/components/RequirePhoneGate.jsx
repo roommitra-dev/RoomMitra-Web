@@ -2,8 +2,7 @@ import { ArrowLeft, Phone } from 'lucide-react';
 import React, { useState } from 'react';
 import { useAppState } from '../../../store/AppStateContext';
 import * as authApi from '../api/authApi';
-
-const INDIAN_PHONE_RE = /^(\+91)?[6-9][0-9]{9}$/;
+import { isValidIndianPhone, sanitizeIndianPhone } from '../../../lib/validation';
 
 export function RequirePhoneGate({ listingLabel = 'listing' }) {
   const { updateLocalUser, navigateBack, showToast } = useAppState();
@@ -14,8 +13,8 @@ export function RequirePhoneGate({ listingLabel = 'listing' }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    const cleaned = phone.replace(/[\s-]/g, '');
-    if (!INDIAN_PHONE_RE.test(cleaned)) {
+    const cleaned = sanitizeIndianPhone(phone);
+    if (!isValidIndianPhone(cleaned)) {
       setError('Enter a valid 10-digit Indian mobile number starting with 6–9.');
       return;
     }

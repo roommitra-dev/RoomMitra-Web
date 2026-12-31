@@ -12,19 +12,22 @@ import {
   UPDATE_PROFILE_MUTATION,
   VERIFY_EMAIL_OTP_MUTATION,
 } from '../../../graphql/authQueries';
-import { graphqlRequest } from '../../../lib/graphqlClient';
+import { ApiError, graphqlRequest } from '../../../lib/graphqlClient';
 import type { AuthPayload, CityInfo, RegisterInput, User } from '../types';
 
 export async function fetchMe(skipUnauthenticatedHandler = true): Promise<User> {
   const data = await graphqlRequest<{ me: User }>(ME_QUERY, undefined, {
     skipUnauthenticatedHandler,
   });
+  if (!data?.me) {
+    throw new ApiError('User profile not found.', 'NOT_FOUND');
+  }
   return data.me;
 }
 
 export async function fetchSupportedCities(): Promise<CityInfo[]> {
   const data = await graphqlRequest<{ supportedCities: CityInfo[] }>(SUPPORTED_CITIES_QUERY);
-  return data.supportedCities;
+  return Array.isArray(data?.supportedCities) ? data.supportedCities : [];
 }
 
 export async function registerAccount(input: RegisterInput): Promise<AuthPayload> {
@@ -33,6 +36,9 @@ export async function registerAccount(input: RegisterInput): Promise<AuthPayload
     { input },
     { skipAuth: true, skipUnauthenticatedHandler: true }
   );
+  if (!data?.register?.accessToken) {
+    throw new ApiError('Registration returned empty session data.', 'INTERNAL_ERROR');
+  }
   return data.register;
 }
 
@@ -42,6 +48,9 @@ export async function loginUser(email: string, password: string): Promise<AuthPa
     { email, password },
     { skipAuth: true, skipUnauthenticatedHandler: true }
   );
+  if (!data?.login?.accessToken) {
+    throw new ApiError('Login returned empty session data.', 'INTERNAL_ERROR');
+  }
   return data.login;
 }
 
@@ -51,6 +60,9 @@ export async function continueWithGoogle(idToken: string): Promise<AuthPayload> 
     { idToken },
     { skipAuth: true, skipUnauthenticatedHandler: true }
   );
+  if (!data?.continueWithGoogle?.accessToken) {
+    throw new ApiError('Google Sign-In returned empty session data.', 'INTERNAL_ERROR');
+  }
   return data.continueWithGoogle;
 }
 
