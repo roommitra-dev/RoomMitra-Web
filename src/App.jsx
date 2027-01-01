@@ -1,6 +1,8 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense } from 'react';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { GOOGLE_CLIENT_ID } from './lib/env';
+import { lazyWithRetry } from './lib/lazyWithRetry';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { AppStateProvider, useAppState } from './store/AppStateContext';
 import { Navbar } from './components/layout/Navbar';
 import { BottomNav } from './components/layout/BottomNav';
@@ -11,57 +13,57 @@ import { SkeletonPage } from './components/ui/skeleton';
 import { SiteHomePage } from './pages/SiteHomePage';
 import { HomePage } from './pages/rooms/HomePage';
 
-const AboutPage = lazy(() =>
+const AboutPage = lazyWithRetry(() =>
   import('./pages/AboutPage').then((m) => ({ default: m.AboutPage })),
 );
-const PrivacyPage = lazy(() =>
+const PrivacyPage = lazyWithRetry(() =>
   import('./pages/legal/PrivacyPage').then((m) => ({ default: m.PrivacyPage })),
 );
-const TermsPage = lazy(() =>
+const TermsPage = lazyWithRetry(() =>
   import('./pages/legal/TermsPage').then((m) => ({ default: m.TermsPage })),
 );
-const AuthPage = lazy(() =>
+const AuthPage = lazyWithRetry(() =>
   import('./pages/auth/AuthPage').then((m) => ({ default: m.AuthPage })),
 );
-const MessPage = lazy(() =>
+const MessPage = lazyWithRetry(() =>
   import('./pages/mess/MessPage').then((m) => ({ default: m.MessPage })),
 );
-const ListMessPage = lazy(() =>
+const ListMessPage = lazyWithRetry(() =>
   import('./pages/mess/ListMessPage').then((m) => ({ default: m.ListMessPage })),
 );
-const SearchPage = lazy(() =>
+const SearchPage = lazyWithRetry(() =>
   import('./pages/rooms/SearchPage').then((m) => ({ default: m.SearchPage })),
 );
-const ResultsPage = lazy(() =>
+const ResultsPage = lazyWithRetry(() =>
   import('./pages/rooms/ResultsPage').then((m) => ({ default: m.ResultsPage })),
 );
-const FilterPage = lazy(() =>
+const FilterPage = lazyWithRetry(() =>
   import('./pages/rooms/FilterPage').then((m) => ({ default: m.FilterPage })),
 );
-const ListingDetailPage = lazy(() =>
+const ListingDetailPage = lazyWithRetry(() =>
   import('./pages/rooms/ListingDetailPage').then((m) => ({ default: m.ListingDetailPage })),
 );
-const MapPage = lazy(() =>
+const MapPage = lazyWithRetry(() =>
   import('./pages/rooms/MapPage').then((m) => ({ default: m.MapPage })),
 );
-const ListRoomPage = lazy(() =>
+const ListRoomPage = lazyWithRetry(() =>
   import('./pages/rooms/ListRoomPage').then((m) => ({ default: m.ListRoomPage })),
 );
-const WishlistPage = lazy(() =>
+const WishlistPage = lazyWithRetry(() =>
   import('./pages/rooms/WishlistPage').then((m) => ({ default: m.WishlistPage })),
 );
-const InboxPage = lazy(() =>
+const InboxPage = lazyWithRetry(() =>
   import('./pages/inbox/InboxPage').then((m) => ({ default: m.InboxPage })),
 );
-const NotificationsPage = lazy(() =>
+const NotificationsPage = lazyWithRetry(() =>
   import('./pages/notifications/NotificationsPage').then((m) => ({
     default: m.NotificationsPage,
   })),
 );
-const ProfilePage = lazy(() =>
+const ProfilePage = lazyWithRetry(() =>
   import('./pages/account/ProfilePage').then((m) => ({ default: m.ProfilePage })),
 );
-const NotFoundPage = lazy(() =>
+const NotFoundPage = lazyWithRetry(() =>
   import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
 );
 
@@ -126,9 +128,11 @@ function RoomMitraShell() {
     <div className="min-h-screen w-full flex flex-col overflow-x-clip">
       <Navbar />
       <main className="flex-1 w-full">
-        <Suspense fallback={<SkeletonPage variant="home" message="Loading view" />}>
-          {renderScreen()}
-        </Suspense>
+        <ErrorBoundary resetKey={activeScreen}>
+          <Suspense fallback={<SkeletonPage variant="home" message="Loading view" />}>
+            {renderScreen()}
+          </Suspense>
+        </ErrorBoundary>
       </main>
       <BottomNav />
       <Modals />
@@ -143,9 +147,11 @@ function RoomMitraShell() {
 
 export default function App() {
   const appContent = (
-    <AppStateProvider>
-      <RoomMitraShell />
-    </AppStateProvider>
+    <ErrorBoundary>
+      <AppStateProvider>
+        <RoomMitraShell />
+      </AppStateProvider>
+    </ErrorBoundary>
   );
 
   return GOOGLE_CLIENT_ID ? (

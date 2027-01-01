@@ -198,13 +198,13 @@ export function AuthPage() {
           payload,
           alreadyVerified
             ? `Welcome back, ${payload.user.name}!`
-            : 'Please verify your email address to continue.',
+            : `We sent a verification code to ${payload.user.email || cleanEmail}. Please verify your email to continue.`,
           { stayOnAuth: !alreadyVerified },
         );
         if (!alreadyVerified) {
           setPendingEmail(payload.user.email || cleanEmail);
           setOtpDigits(['', '', '', '', '', '']);
-          setEmailCooldown(0);
+          setEmailCooldown(60);
           setView('verify-email');
         }
       }

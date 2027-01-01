@@ -1,4 +1,4 @@
-import { ArrowLeft, BadgeCheck, Camera, Check, Heart, MapPin, Star } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Camera, Check, Heart, LockKeyhole, MapPin, Share2, Star } from 'lucide-react';
 import { ListingAddressBlock } from '../../components/listings/ListingAddressBlock';
 import {
   findBlockingVisitForRoom,
@@ -6,7 +6,7 @@ import {
 } from '../../components/room/RoomDetailActionFooter';
 import { AmenityIcon } from '../../components/ui/AmenityIcon';
 import { CallContactButton } from '../../components/ui/CallContactButton';
-import React from 'react';
+import React, { useState } from 'react';
 import { useAppState } from '../../store/AppStateContext';
 import {
   formatINR,
@@ -57,6 +57,7 @@ export function ListingDetailPage() {
     navigateBack,
     showToast,
   } = useAppState();
+  const [linkCopied, setLinkCopied] = useState(false);
   const itemPool = [
     ...(detailData ? [detailData] : []),
     ...searchResults,
@@ -130,6 +131,40 @@ export function ListingDetailPage() {
   const slideIdx = detailSlide % Math.max(1, photos.length);
   const activePhoto = photos[slideIdx] || { label: item.title, kind: 'room' };
   const isLiked = savedIds.has(item.id);
+  const isGuestPreview = !user;
+  const handleShareProperty = async () => {
+    if (typeof window === 'undefined') return;
+    const shareUrl = `${window.location.origin}/detail/${encodeURIComponent(item.id)}`;
+    const shareText = `Check out ${item.title} on RoomMitra`;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: item.title, text: shareText, url: shareUrl });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = shareUrl;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      setLinkCopied(true);
+      showToast?.('Shareable property link copied!');
+      setTimeout(() => setLinkCopied(false), 2000);
+    } catch {
+      showToast?.('Could not copy link. Copy the URL from your browser bar.');
+    }
+  };
   return (
     <div className="workspace room-detail pb-24 lg:pb-0" aria-busy={isRefetchingDetail || undefined}>
       <div className="market-width">
@@ -153,6 +188,15 @@ export function ListingDetailPage() {
             <span>Back</span>
           </button>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleShareProperty}
+              aria-label="Share property link"
+              className="inline-flex gap-1.5 items-center text-[13px] font-semibold h-10 px-3.5 rounded-lg bg-white text-gray-800 border border-[#c6cfcb] hover:border-gray-500"
+            >
+              {linkCopied ? <Check size={16} className="text-brand" /> : <Share2 size={16} />}
+              <span>{linkCopied ? 'Copied' : 'Share'}</span>
+            </button>
             <button
               type="button"
               onClick={() => setHoverPeek({ listingId: item.id, photoIndex: slideIdx })}
@@ -221,59 +265,72 @@ export function ListingDetailPage() {
                 </button>
               ))}
             </div>
-            <div className="lg:hidden">
-              <SummaryCard
-                item={item}
-                city={city}
-                user={user}
-                isOwnListing={isOwnListing}
-                blockingVisit={blockingVisit}
-                effectiveAvailableOccupancy={effectiveAvailableOccupancy}
-                movingInCost={detailMovingInCost}
-                openRating={openRating}
-                openReport={openReport}
-                openVisitModal={openVisitModal}
-                openChatForListing={openChatForListing}
-                openAuth={openAuth}
-                onEdit={() => {
-                  setEditTarget({ type: 'room', item });
-                  setActiveModal('edit-room');
-                }}
-                onDelete={() => {
-                  setDeleteTarget({ type: 'room', id: item.id, title: item.title });
-                  setActiveModal('confirm-delete');
-                }}
-                hideButtonsOnMobileSticky={true}
-              />
-            </div>
-            {!isOwnListing && (
-              <button
-                className="lg:hidden inline-block mb-4 text-sm underline"
-                onClick={() => openReport('ROOM_LISTING', item.id, item.title)}
-              >
-                Report listing
-              </button>
+            {isGuestPreview ? (
+              <div className="property-section lg:hidden">
+                <GuestPhotoPreviewCard
+                  onBook={() => openVisitModal()}
+                  onSignUp={() => openAuth('signup')}
+                />
+              </div>
+            ) : (
+              <>
+                <div className="lg:hidden">
+                  <SummaryCard
+                    item={item}
+                    city={city}
+                    user={user}
+                    isOwnListing={isOwnListing}
+                    blockingVisit={blockingVisit}
+                    effectiveAvailableOccupancy={effectiveAvailableOccupancy}
+                    movingInCost={detailMovingInCost}
+                    openRating={openRating}
+                    openReport={openReport}
+                    openVisitModal={openVisitModal}
+                    openChatForListing={openChatForListing}
+                    openAuth={openAuth}
+                    onEdit={() => {
+                      setEditTarget({ type: 'room', item });
+                      setActiveModal('edit-room');
+                    }}
+                    onDelete={() => {
+                      setDeleteTarget({ type: 'room', id: item.id, title: item.title });
+                      setActiveModal('confirm-delete');
+                    }}
+                    hideButtonsOnMobileSticky={true}
+                  />
+                </div>
+                {!isOwnListing && (
+                  <button
+                    className="lg:hidden inline-block mb-4 text-sm underline"
+                    onClick={() => openReport('ROOM_LISTING', item.id, item.title)}
+                  >
+                    Report listing
+                  </button>
+                )}
+                {/* Dedicated Address Block (directly beneath title & rent summary, above Amenities) */}
+                <div className="property-section">
+                  <ListingAddressBlock
+                    isRoom={true}
+                    exactAddress={item.exactAddress}
+                    locality={item.locality}
+                    city={item.city || city}
+                    district={item.district}
+                    nearCollege={item.nearCollege}
+                    landmarks={item.landmarks}
+                    approxLat={item.approxLat}
+                    approxLng={item.approxLng}
+                    isLoggedIn={Boolean(user)}
+                    onSignIn={() => openAuth('signin')}
+                    onCopied={() => showToast?.('Address copied')}
+                    onViewApproximateArea={
+                      navigateTo ? () => navigateTo('map') : undefined
+                    }
+                  />
+                </div>
+              </>
             )}
-            {/* Dedicated Address Block (directly beneath title & rent summary, above Amenities) */}
-            <div className="property-section">
-              <ListingAddressBlock
-                isRoom={true}
-                exactAddress={item.exactAddress}
-                locality={item.locality}
-                city={item.city || city}
-                district={item.district}
-                nearCollege={item.nearCollege}
-                landmarks={item.landmarks}
-                approxLat={item.approxLat}
-                approxLng={item.approxLng}
-                isLoggedIn={Boolean(user)}
-                onSignIn={() => openAuth('signin')}
-                onCopied={() => showToast?.('Address copied')}
-                onViewApproximateArea={
-                  navigateTo ? () => navigateTo('map') : undefined
-                }
-              />
-            </div>
+            {!isGuestPreview && (
+              <>
             {/* Amenities */}
             <div className="property-section space-y-3">
               <h2 className="text-[17px] font-semibold text-[#1c2423] mb-3">Amenities</h2>
@@ -487,30 +544,39 @@ export function ListingDetailPage() {
                 )}
               </div>
             ) : null}
+              </>
+            )}
           </div>
           {/* Right Column (Desktop lg+): Sticky Pricing, Specs, Owner & Action Bar */}
           <div className="hidden lg:block summary-column">
-            <SummaryCard
-              item={item}
-              user={user}
-              isOwnListing={isOwnListing}
-              blockingVisit={blockingVisit}
-              effectiveAvailableOccupancy={effectiveAvailableOccupancy}
-              openRating={openRating}
-              openReport={openReport}
-              openVisitModal={openVisitModal}
-              openChatForListing={openChatForListing}
-              openAuth={openAuth}
-              onEdit={() => {
-                setEditTarget({ type: 'room', item });
-                setActiveModal('edit-room');
-              }}
-              onDelete={() => {
-                setDeleteTarget({ type: 'room', id: item.id, title: item.title });
-                setActiveModal('confirm-delete');
-              }}
-              hideButtonsOnMobileSticky={false}
-            />
+            {isGuestPreview ? (
+              <GuestPhotoPreviewCard
+                onBook={() => openVisitModal()}
+                onSignUp={() => openAuth('signup')}
+              />
+            ) : (
+              <SummaryCard
+                item={item}
+                user={user}
+                isOwnListing={isOwnListing}
+                blockingVisit={blockingVisit}
+                effectiveAvailableOccupancy={effectiveAvailableOccupancy}
+                openRating={openRating}
+                openReport={openReport}
+                openVisitModal={openVisitModal}
+                openChatForListing={openChatForListing}
+                openAuth={openAuth}
+                onEdit={() => {
+                  setEditTarget({ type: 'room', item });
+                  setActiveModal('edit-room');
+                }}
+                onDelete={() => {
+                  setDeleteTarget({ type: 'room', id: item.id, title: item.title });
+                  setActiveModal('confirm-delete');
+                }}
+                hideButtonsOnMobileSticky={false}
+              />
+            )}
           </div>
         </div>
       </div>
@@ -529,6 +595,39 @@ export function ListingDetailPage() {
           />
         </div>
       )}
+    </div>
+  );
+}
+function GuestPhotoPreviewCard({ onBook, onSignUp }) {
+  return (
+    <div className="summary-data space-y-4">
+      <div className="flex items-start gap-3">
+        <span className="w-10 h-10 rounded-lg bg-[#f1f4f3] border border-[#e3e6e5] text-brand flex items-center justify-center shrink-0">
+          <LockKeyhole size={18} />
+        </span>
+        <div className="space-y-1">
+          <h2 className="text-[16px] font-bold text-[#1c2423]">Log in to book &amp; view full details</h2>
+          <p className="text-[13px] text-[#606866] leading-relaxed">
+            You can browse all property photos freely. Log in to view rent, deposit, amenities, exact location, reviews, and book a visit.
+          </p>
+        </div>
+      </div>
+      <div className="space-y-2.5">
+        <button
+          type="button"
+          onClick={onBook}
+          className="w-full h-12 rounded-lg bg-brand text-white text-[15px] font-semibold hover:bg-brand-hover"
+        >
+          Log In to Book Visit
+        </button>
+        <button
+          type="button"
+          onClick={onSignUp}
+          className="w-full h-11 rounded-lg bg-white border border-[#c6cfcb] text-[#1c2423] text-[14px] font-semibold hover:bg-[#f7f8f8]"
+        >
+          Create Free Account
+        </button>
+      </div>
     </div>
   );
 }

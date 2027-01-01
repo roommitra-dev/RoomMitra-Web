@@ -1273,10 +1273,20 @@ export function AppStateProvider({ children }) {
       },
       onNotification: (rawNotif) => {
         const uiNotif = mapNotificationToUi(rawNotif);
-        setNotifications((prev) => {
-          if (prev.some((n) => n.id === uiNotif.id)) return prev;
-          return [uiNotif, ...prev];
-        });
+        setNotifications((prev) => [
+          uiNotif,
+          ...prev.filter(
+            (n) =>
+              n.id !== uiNotif.id &&
+              !(
+                uiNotif.type === 'NEW_MESSAGE' &&
+                uiNotif.conversationId &&
+                n.type === 'NEW_MESSAGE' &&
+                n.conversationId === uiNotif.conversationId &&
+                !n.isRead
+              )
+          ),
+        ]);
 
         if (rawNotif.type === 'VISIT_CONFIRMED' || rawNotif.type === 'VISIT_RESPONSE') {
           api
@@ -2168,6 +2178,13 @@ export function AppStateProvider({ children }) {
       setChatMessagesLoadingId(cid);
       setChatMessagesError(null);
       setConversations((prev) => prev.map((c) => (c.id === cid ? { ...c, unread: 0 } : c)));
+      setNotifications((prev) =>
+        prev.map((n) =>
+          n.type === 'NEW_MESSAGE' && n.conversationId === cid && !n.isRead
+            ? { ...n, isRead: true }
+            : n
+        )
+      );
       if (!opts.stayOnMessages) {
         navigateTo('chat', { chatId: cid });
       }
